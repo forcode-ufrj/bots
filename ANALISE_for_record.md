@@ -139,3 +139,25 @@ Alteração mínima em `for_record.py`, só em `GravadorPersonalizado`:
 - `cleanup()` e o resto do arquivo **não foram alterados**. Itens 3, 4, 5, 6, 7 e A–H continuam como estão, a pedido.
 
 Re-simulação (mesmo script, pacotes com timestamp RTP): com 1 falante, o SNR ficou em 29,2 dB com qualquer jitter (antes −2,7 dB), ou seja, a voz de cada pessoa ficou contínua. Com 3 falantes e jitter, o SNR contra o "ideal" continua baixo (~1–4 dB) porque cada falante é alinhado aos outros pelo instante do seu primeiro pacote, que tem jitter de poucos ms. Isso é um desalinhamento fixo de milissegundos entre pessoas diferentes, sem sobreposição do mesmo falante consigo mesmo; não deve soar robótico. Falta confirmar numa chamada real.
+
+---
+
+## Correções dos demais itens (não commitadas)
+
+| Item | Situação |
+|---|---|
+| 3 (clipping) | **Corrigido.** A mixagem calcula o pico em uma primeira passada e só reduz o volume (ganho) se passar de 32767. |
+| 4 (eco) | Não é código. Orientar o uso de fones. As trilhas por usuário (`usuario_<id>.pcm`) agora ficam salvas e permitem ouvir cada voz isolada. |
+| 5 (logger) | **Mantido** como estava, é escolha de diagnóstico. Ligar em DEBUG só ao investigar. |
+| 6 (`user is None`, PCM ímpar) | **Corrigido.** Sem usuário identificado, usa o `ssrc` do pacote em vez de descartar. O PCM é cortado para múltiplo de 4 bytes e trechos vazios são ignorados. Efeito colateral: quem começa sem identificação pode aparecer como uma trilha a mais (o `ssrc`) em "Participantes gravados". |
+| 7 (DAVE) | Não é código desta correção. Continua dependendo da versão da biblioteca. |
+| A (loops lentos) | **Corrigido** com `numpy` (nova dependência: `pip install numpy`). |
+| B (RAM / perda se cair) | **Corrigido.** O áudio de cada usuário vai direto para `usuario_<id>.pcm` em disco e a mixagem final é feita em blocos de 1 minuto. |
+| C (`/parar` estourando 3 s) | **Era um engano da análise anterior.** Na biblioteca instalada, o `cleanup()` roda em uma thread própria (`audioreader-stopper`), fora do loop do bot. Nada a corrigir no comando. Foi acrescentada uma trava para o `cleanup()` rodar uma vez só, pois a biblioteca o chama de novo ao descartar o objeto. |
+| D (arquivo sobrescrito) | **Corrigido.** Cada gravação vai para `gravacoes/AAAA-MM-DD_HH-MM-SS/gravacao.wav`. A pasta `gravacoes/` foi para o `.gitignore`. |
+| E (segunda gravação) | **Corrigido.** `/gravar` avisa se o bot já está na chamada. |
+| F (DLL do Opus) | **Corrigido.** A DLL só é carregada se o arquivo existir; nos outros sistemas o `discord.py` usa o Opus do sistema. |
+| G (arquivo só no disco) | Sem alteração, depende de decisão do time. |
+| H (token ausente) | **Corrigido.** Mensagem clara se `Meu_token` não estiver no `.env`. |
+
+Testes (simulação, mesmo método da análise): reunião de 130 s com 3 falantes (3 blocos), sinal alto (pico limitado a 32767), `user None` e PCM de tamanho ímpar, e 1 falante com jitter de 8 ms (SNR 32,7 dB). Não testado em chamada real.
