@@ -16,6 +16,7 @@ class GravadorPersonalizado(voice_recv.AudioSink): #Para receber separadamente o
     def __init__(self):
         super().__init__()
         self.audios = {}
+        self.referencias = {} #Guarda, para cada usuário, o instante e o timestamp RTP do primeiro pacote recebido
         self.lock = threading.Lock()
 
     def wants_opus(self):
@@ -30,10 +31,17 @@ class GravadorPersonalizado(voice_recv.AudioSink): #Para receber separadamente o
         with self.lock:
             if usuario_id not in self.audios:
                 self.audios[usuario_id] = [] #Gera uma lista para cada usuário assim que falar, armazenando separadamente
+                self.referencias[usuario_id] = (time.monotonic(), data.packet.timestamp)
+
+            instante_inicial, rtp_inicial = self.referencias[usuario_id]
+
+            #O timestamp RTP do pacote é contínuo (48000 por segundo) e não sofre com o atraso da rede, por isso é ele que posiciona o trecho
+            #Antes era usado o time.monotonic() de cada pacote, e o atraso variável da rede sobrepunha ou separava os trechos do mesmo usuário (voz robótica)
+            decorrido_rtp = ((data.packet.timestamp - rtp_inicial) & 0xFFFFFFFF) / 48000
 
             self.audios[usuario_id].append({
                 "pcm": data.pcm,
-                "timestamp": time.monotonic() #timestamp para guardar o tempo em que cada usuário fala, assim evitando que as vozes se sobreponham e gerando um áudio mais limpo
+                "timestamp": instante_inicial + decorrido_rtp #timestamp para guardar o tempo em que cada usuário fala, assim evitando que as vozes se sobreponham e gerando um áudio mais limpo
             })
 
     #Responsável por realizar montar os áudios em um único arquivo, além de salvar o resultado no arquivo .wav (gravação)
